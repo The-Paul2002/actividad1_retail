@@ -1,0 +1,6 @@
+Coloca aquí el archivo historico_ventas_Retail.csv (disponible en el aula virtual).
+
+Este archivo NO se sube a GitHub (está en .gitignore) porque es material del curso.
+Si lo guardas en otra carpeta, ejecuta el script así:
+
+    python analisis_retail.py --datos "C:\ruta\completa\historico_ventas_Retail.csv"

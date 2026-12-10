@@ -1,0 +1,15 @@
+# Datos originales del aula: no se suben al repositorio
+data/*.csv
+data/*.xlsx
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Archivos temporales de Office
+~$*.pptx
+~$*.docx
+
+# Entorno local
+.venv/
+venv/
