@@ -76,7 +76,7 @@ actividad1_retail/
 **Paso 1. Clonar o descargar el repositorio**
 
 ```bash
-git clone https://github.com/<usuario>/actividad1_retail.git
+git clone https://github.com/The-Paul2002/actividad1_retail.git
 cd actividad1_retail
 ```
 
@@ -120,7 +120,7 @@ Verás algo así en la consola:
     escenario cita online: 176.508 € al año (ilustrativo)
 2/3 Generando gráficos...
 3/3 Construyendo la presentación...
-Listo: 22 diapositivas en ...\salidas\Actividad1_Estadistica_Retail_Movistar_v2.pptx
+Listo: 24 diapositivas en ...\salidas\Actividad1_Estadistica_Retail_Movistar_v2.pptx
 ```
 
 **Paso 5. Revisar los resultados**
@@ -146,8 +146,8 @@ El archivo `analisis_retail.py` tiene cinco bloques. Cada uno empieza con un com
 |---|---|---|
 | 1. Carga | `cargar_datos()` | Lee el CSV, convierte la fecha y marca los 3 meses con campaña. |
 | 2. Cálculo | `calcular()` | Todos los indicadores: descriptivos, pruebas, regresiones, índices y escenarios. |
-| 3. Gráficos | `grafico_*()` | Nueve PNG con la paleta del equipo. |
-| 4. Presentación | `construir_presentacion()` | 22 diapositivas con los textos y cifras calculados. |
+| 3. Gráficos | `grafico_*()` | Once PNG con la paleta del equipo. |
+| 4. Presentación | `construir_presentacion()` | 24 diapositivas con los textos y cifras calculados. |
 | 5. Principal | `main()` | Ejecuta los pasos en orden. |
 
 **Idea clave:** el script no tiene cifras escritas a mano para el análisis. Todo se calcula desde el CSV. Las pocas cifras fijas que aparecen son las que el equipo presentó en su versión y que se han comprobado (sección 7).
@@ -192,6 +192,8 @@ El archivo `analisis_retail.py` tiene cinco bloques. Cada uno empieza con un com
 | **Fidelización** | Gasto total por cliente **+64 %** (1.386 € frente a 845 €) | Pero el **ticket por compra no cambia** (378 € frente a 381 €). |
 | **Género, edad, tienda** | Sin diferencias relevantes | No son palancas de gasto en estos datos. |
 
+**Diagramas de caja:** la presentación compara el importe por compra según cita online, nivel socioeconómico, género y tramo de edad (18-29, 30-44, 45-59, 60-70), con una tabla de media, mediana, cuartiles y P(compra > 600 €) de cada grupo. La caja sube con la cita online y con el nivel alto; con el género y la edad apenas cambia.
+
 **Probabilidad condicionada (lo que pide el enunciado):**
 - P(compra > 600 € | nivel alto) = **23,6 %**; P(compra > 600 € | nivel bajo) = **14,8 %**.
 - P(compra > 600 € | con cita) = **30,6 %**; P(compra > 600 € | sin cita) = **11,4 %**.
@@ -207,7 +209,7 @@ El archivo `analisis_retail.py` tiene cinco bloques. Cada uno empieza con un com
 
 - **Picos:** mayo (+8 %) y noviembre (+10 %) sobre la media mensual, sin contar campañas.
 - **Valle:** enero (−7 %).
-- **Por categoría (añadido):** en **teléfonos**, el pico de noviembre llega al **120 %** de su media mensual y el de mayo al **113 %**. Enero es el peor mes (91). En **paquetes de internet** el patrón es casi plano (entre 98 y 106), porque son cuotas anuales.
+- **Por categoría:** en **teléfonos**, el pico de noviembre llega al **120 %** de su media mensual y el de mayo al **113 %**. Enero es el peor mes (91). En **paquetes de internet** el patrón es casi plano (entre 98 y 106), porque son cuotas anuales.
 - **Sin tendencia:** 18.654, 18.391 y 18.748 compras en 2021, 2022 y 2023. No hay crecimiento en tres años.
 - **Cuarto trimestre:** el **25,8 %** de los ingresos.
 
@@ -236,7 +238,6 @@ Se recalcularon **todas** las cifras de la presentación del equipo desde el CSV
 | ✓ **Confirmadas** (8 bloques) | Volúmenes y ventas, ticket medio y mediana, peso de categorías, campañas (+12 %, t = 7,84), ingresos extra, cita online, fidelización, índice mensual. |
 | ✓ **Regresión de ticket y de gasto por cliente** | Coeficientes coincidentes salvo redondeo de 0,01 € (cita +154,57 €; fidelizado +537,05 € en gasto) y el mismo R². |
 | ⚠ **A corregir o especificar** (3) | **ANOVA** de compras por día: F = 11,12 en el avance; recalculado da F = 11,25 (solo días con compra, sin campañas). El p < 0,001 se mantiene. **R² = 0,92** en el modelo diario: no se reproduce (0,04 por día; 0,88 con datos mensuales). **Rango por tienda** −3,7 % a +24,0 %: no se reproduce (−3,3 % a +20,6 % en ingresos). |
-| ✗ **Falta** (1) | El **gráfico mensual separado por categoría** (ejercicio 4) no aparece. Se añade en esta versión. |
 
 **Otras observaciones sobre el avance:**
 - Las pruebas estadísticas (t, ANOVA, regresión) van **más allá de lo pedido**. No es un error, pero el enunciado dice que basta con describir. Recomendación: dejar el núcleo descriptivo en la parte principal y las pruebas como anexo.
@@ -246,8 +247,9 @@ Se recalcularon **todas** las cifras de la presentación del equipo desde el CSV
 
 ## 8. Valor añadido de esta versión
 
-1. **Verificación de cifras** con tabla de estado (✓ / ⚠ / ✗).
-2. **Ejercicio 4 completo:** mapa de calor categoría × mes, que responde a lo que pedía el enunciado.
+1. **Verificación de cifras** con tabla de estado (✓ / ⚠).
+2. **Mapa de calor categoría × mes** (ejercicio 4): otra forma de ver el gráfico por categoría del avance.
+   Además, **diagramas de caja y medidas por perfil**, incluidos los tramos de edad (ejercicio 3).
 3. **Efecto de campaña por tienda:** permite elegir tiendas piloto y de control.
 4. **Punto de equilibrio de las campañas:** coste máximo rentable según el margen (con márgenes supuestos).
 5. **Valor por frecuencia de compra:** los clientes de 4-6 compras son el 28 % de los clientes y generan el 44 % de los ingresos.

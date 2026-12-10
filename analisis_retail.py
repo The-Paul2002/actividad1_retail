@@ -53,6 +53,17 @@ MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "
 MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                 "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 CATEGORIAS_PLAN = ["Paquetes Internet", "Teléfonos"]  # categorías donde la cita online tiene efecto
+# Tramos de edad (los datos van de 18 a 70 años). pd.cut incluye el límite derecho de cada tramo.
+LIMITES_EDAD = [17, 29, 44, 59, 200]
+TRAMOS_EDAD = ["18-29", "30-44", "45-59", "60-70"]
+# Perfiles que se comparan en el ejercicio 3: (título, columna, [(valor en los datos, etiqueta)]).
+PERFILES = [
+    ("Cita online", "Cita_Online", [("No", "Sin cita"), ("Sí", "Con cita")]),
+    ("Nivel socioeconómico", "Nivel_Socioeconomico", [("Bajo", "Bajo"), ("Medio", "Medio"), ("Alto", "Alto")]),
+    ("Género", "Género", [("Femenino", "Femenino"), ("Masculino", "Masculino"),
+                          ("No especificado", "No especificado")]),
+    ("Tramo de edad", "Tramo_Edad", [(t, t) for t in TRAMOS_EDAD]),
+]
 # Nombre exacto del coeficiente "cita online" en el modelo de regresión (statsmodels lo genera así).
 CLAVE_CITA = 'C(Cita_Online, Treatment("No"))[T.Sí]'
 
@@ -96,6 +107,7 @@ def cargar_datos(ruta):
     df["Año"] = df["Fecha"].dt.year
     df["Mes"] = df["Fecha"].dt.month
     df["Campaña"] = [(a, m) in CAMPANAS for a, m in zip(df["Año"], df["Mes"])]
+    df["Tramo_Edad"] = pd.cut(df["Edad"], bins=LIMITES_EDAD, labels=TRAMOS_EDAD).astype(str)
     return df
 
 
@@ -222,6 +234,17 @@ def calcular(df):
     R["ticket_cat_nse"] = df.groupby(["Categoría", "Nivel_Socioeconomico"])["Precio"].mean().unstack()
     R["ticket_tienda"] = df.groupby("ID_Tienda")["Precio"].mean()
     R["n_cat_cita"] = df.groupby(["Categoría", "Cita_Online"]).size().unstack()
+
+    # Medidas descriptivas del importe en cada perfil (lo que se ve en los diagramas de caja).
+    # p600 = P(compra > 600 € | grupo): probabilidad condicionada.
+    filas_perfil = []
+    for variable, columna, niveles in PERFILES:
+        for valor, etiqueta in niveles:
+            x = df.loc[df[columna] == valor, "Precio"]
+            filas_perfil.append({"variable": variable, "grupo": etiqueta, "n": len(x), "media": x.mean(),
+                                 "mediana": x.median(), "q1": x.quantile(.25), "q3": x.quantile(.75),
+                                 "p600": (x > 600).mean() * 100})
+    R["perfiles"] = filas_perfil
 
     # Tamaño del efecto d de Cohen: cuánto se separan las medias en unidades de desviación.
     def cohen_d(a, b):
@@ -392,7 +415,7 @@ def grafico_frecuencia_clientes(R, ruta):
     """Cuántos clientes compraron 1, 2, ... 6 veces (la mayoría compra 2-4 veces)."""
     cl = R["clientes"]
     conteo = cl["compras"].value_counts().sort_index()
-    fig, ax = plt.subplots(figsize=(6.2, 4.5), dpi=200)
+    fig, ax = plt.subplots(figsize=(6.2, 3.45), dpi=200)  # baja: deja sitio a la tarjeta inferior
     colores = [RED if k == 1 else BLUE for k in conteo.index]
     ax.bar(conteo.index.astype(str), conteo.values, color=colores, width=0.65)
     for x, v in zip(conteo.index.astype(str), conteo.values):
@@ -469,23 +492,82 @@ def grafico_cita_categoria(R, ruta):
     plt.close(fig)
 
 
-def grafico_fidelizacion(R, ruta):
-    """Dos paneles: compras por cliente y gasto por cliente, fidelizados frente a no fidelizados."""
+def dibujar_cajas(ax, datos, etiquetas, colores):
+    """Diagrama de caja: la caja es el 50 % central, la línea la mediana y el rombo la media."""
+    cajas = ax.boxplot(datos, patch_artist=True, showmeans=True, widths=0.6,
+                       meanprops={"marker": "D", "markerfacecolor": "white", "markeredgecolor": INK,
+                                  "markersize": 6},
+                       medianprops={"color": INK, "linewidth": 2},
+                       flierprops={"marker": ".", "markersize": 2, "markeredgecolor": GRAY, "alpha": 0.25})
+    for caja, color in zip(cajas["boxes"], colores):
+        caja.set_facecolor(color)
+    ax.set_xticks(range(1, len(etiquetas) + 1))
+    ax.set_xticklabels(etiquetas)
+
+
+def grafico_fidelizacion(df, R, ruta):
+    """Tres paneles: importe por compra, compras por cliente y gasto por cliente."""
+    cl = R["clientes"]
     cf = R["cliente_fid"].loc[["No", "Sí"]]
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.8, 4.5), dpi=200)
-    etiquetas = ["No fidelizado", "Fidelizado"]
-    colores = [GRAY, BLUE]
-    a1.bar(etiquetas, cf["compras"], color=colores, width=0.6)
-    a1.set_title("Compras por cliente", fontsize=12, color=NAVY, fontweight="bold")
+    fig, (a1, a2, a3) = plt.subplots(1, 3, figsize=(7.8, 4.5), dpi=200)
+    etiquetas = ["No\nfidelizado", "Fidelizado"]
+    colores = [LIGHT_BLUE, BLUE]
+    dibujar_cajas(a1, [df.loc[df["Fidelizacion"] == k, "Precio"] for k in ("No", "Sí")], etiquetas, colores)
+    a1.set_title("Importe por compra (€)", fontsize=11, color=NAVY, fontweight="bold")
+    a2.bar(etiquetas, cf["compras"], color=colores, width=0.6)
+    a2.set_title("Compras por cliente", fontsize=11, color=NAVY, fontweight="bold")
     for i, v in enumerate(cf["compras"]):
-        a1.text(i, v + 0.05, es(v, 2), ha="center", fontsize=11, fontweight="bold", color=INK)
-    a2.bar(etiquetas, cf["gasto"], color=colores, width=0.6)
-    a2.set_title("Gasto acumulado por cliente (€)", fontsize=12, color=NAVY, fontweight="bold")
-    for i, v in enumerate(cf["gasto"]):
-        a2.text(i, v + 20, es(v), ha="center", fontsize=11, fontweight="bold", color=INK)
-    for a in (a1, a2):
+        a2.text(i, v + 0.05, es(v, 2), ha="center", fontsize=11, fontweight="bold", color=INK)
+    dibujar_cajas(a3, [cl.loc[cl["fid"] == k, "gasto"] for k in ("No", "Sí")], etiquetas, colores)
+    a3.set_title("Gasto por cliente (€)", fontsize=11, color=NAVY, fontweight="bold")
+    for a in (a1, a2, a3):
         estilo_ejes(a)
-        a.tick_params(axis="x", labelsize=10)
+        a.tick_params(labelsize=9.5)
+    fig.tight_layout()
+    fig.savefig(ruta)
+    plt.close(fig)
+
+
+def grafico_cajas_perfiles(df, ruta):
+    """Importe por compra según cita online, nivel socioeconómico, género y tramo de edad."""
+    anchos = [len(niveles) for _, _, niveles in PERFILES]
+    fig, ejes = plt.subplots(1, len(PERFILES), figsize=(12.1, 4.4), dpi=200, sharey=True,
+                             gridspec_kw={"width_ratios": anchos})
+    for ax, (variable, columna, niveles) in zip(ejes, PERFILES):
+        datos = [df.loc[df[columna] == valor, "Precio"] for valor, _ in niveles]
+        etiquetas = [etiqueta.replace("No especificado", "No espe-\ncificado") for _, etiqueta in niveles]
+        dibujar_cajas(ax, datos, etiquetas, [LIGHT_BLUE] * len(niveles))
+        ax.set_title(variable, fontsize=11, color=NAVY, fontweight="bold")
+        estilo_ejes(ax)
+        ax.tick_params(axis="x", labelsize=9)
+    ejes[0].set_ylabel("Importe por compra (€)")
+    fig.tight_layout()
+    fig.savefig(ruta)
+    plt.close(fig)
+
+
+def grafico_perfil_clientes(R, ruta):
+    """Perfil sociodemográfico: % de clientes por tramo de edad, género y nivel socioeconómico."""
+    cl = R["clientes"]
+    edad = pd.cut(cl["edad"], bins=LIMITES_EDAD, labels=TRAMOS_EDAD).astype(str)
+    paneles = [
+        ("Edad", edad.value_counts(normalize=True).reindex(TRAMOS_EDAD) * 100, TRAMOS_EDAD),
+        ("Género", cl["genero"].value_counts(normalize=True).reindex(
+            ["Femenino", "Masculino", "No especificado"]) * 100, ["Femenino", "Masculino", "No especificado"]),
+        ("Nivel socioeconómico", cl["nse"].value_counts(normalize=True).reindex(
+            ["Bajo", "Medio", "Alto"]) * 100, ["Bajo", "Medio", "Alto"]),
+    ]
+    fig, ejes = plt.subplots(1, 3, figsize=(12.1, 2.7), dpi=200)
+    for ax, (titulo, serie, etiquetas) in zip(ejes, paneles):
+        ax.bar(etiquetas, serie.values, color=BLUE, width=0.65)
+        for i, v in enumerate(serie.values):
+            ax.text(i, v + 1, pct(v), ha="center", fontsize=9.5, color=INK)
+        ax.set_title(f"{titulo} (% de clientes)", fontsize=11, color=NAVY, fontweight="bold")
+        ax.set_ylim(0, serie.max() * 1.22)
+        estilo_ejes(ax)
+        ax.tick_params(labelsize=9.5)
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
     fig.tight_layout()
     fig.savefig(ruta)
     plt.close(fig)
@@ -727,7 +809,7 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     # ---- 3. Validación del avance del equipo ------------------------------
     s = nueva_diapositiva(prs)
     cabecera(s, "Revisión del avance",
-             "El avance es sólido: 8 bloques de cifras se reproducen; 3 se corrigen y falta 1 ejercicio")
+             "El avance es sólido: 8 bloques de cifras se reproducen y 3 se corrigen")
     filas = [
         ["Cifra presentada en el avance", "Resultado al recalcularla", "Estado"],
         ["55.793 compras · 20.000 clientes · 10 tiendas · 66 productos", "Igual", "✓"],
@@ -741,11 +823,10 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
         ["ANOVA de compras por día: F = 11,12", f"F = {es(R['anova_dia_sin_campana'].statistic, 2)} con días con compra y sin campañas; p < 0,001 se mantiene", "⚠"],
         ["R² = 0,92 en el modelo de compras por día", f"No se reproduce: R² = {es(R['reg_diaria'].rsquared, 2)} por día y {es(R['reg_mensual'].rsquared, 2)} con datos mensuales", "⚠"],
         ["Efecto por tienda entre −3,7 % y +24,0 %", f"Entre {pct(R['efecto_tienda_ingresos'].min())} y {pct(R['efecto_tienda_ingresos'].max())} en ingresos", "⚠"],
-        ["Ejercicio 4: el gráfico mensual separado por categoría", "No aparece en el avance", "✗"],
     ]
     tabla(s, 0.6, 1.6, 12.13, filas, [5.6, 5.73, 0.8], tam=12, alto_fila=0.38)
     texto(s, 0.6, 6.45, 12.13, 0.45,
-          "✓ Cifra confirmada · ⚠ Cifra a corregir o especificar la unidad · ✗ Falta en el avance (se añade en esta versión)",
+          "✓ Cifra confirmada · ⚠ Cifra a corregir o especificar la unidad",
           size=12, bold=True, color=NAVY)
     pie(s, "recálculo independiente del histórico de ventas Retail (Python, pandas, SciPy).", siguiente())
 
@@ -775,17 +856,16 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     s = nueva_diapositiva(prs)
     cabecera(s, "Ejercicio 1 · Perfil del cliente",
              "Cliente adulto, de nivel medio y con un tercio sin género registrado")
-    tarjeta_kpi(s, 0.6, 1.7, 3.9, 1.5, f"{es(R['edad_media'])} años",
+    tarjeta_kpi(s, 0.6, 1.45, 3.9, 1.35, f"{es(R['edad_media'])} años",
                 f"edad media (mitad central entre {es(R['edad_cliente_q'][0])} y {es(R['edad_cliente_q'][1])})")
-    tarjeta_kpi(s, 4.72, 1.7, 3.9, 1.5, f"{es(R['compras_cliente_media'], 1)}",
+    tarjeta_kpi(s, 4.72, 1.45, 3.9, 1.35, f"{es(R['compras_cliente_media'], 1)}",
                 "compras por cliente en tres años (de 1 a 6)")
-    tarjeta_kpi(s, 8.84, 1.7, 3.9, 1.5, f"{pct(R['pct_clientes_fid'])} → {pct(R['pct_compras_fid'])}",
+    tarjeta_kpi(s, 8.84, 1.45, 3.9, 1.35, f"{pct(R['pct_clientes_fid'])} → {pct(R['pct_compras_fid'])}",
                 "fidelizados: % de clientes frente a % de compras", n_size=24)
-    tarjeta(s, 0.6, 3.5, 12.13, 2.9, "Lectura de negocio", [
-        "La base no tiene un núcleo demográfico marcado: edad y género se reparten de forma pareja. "
-        "Lo que distingue a los clientes es cómo compran (frecuencia y canal), no quiénes son.",
-        f"Dato de valor añadido: los fidelizados ({pct(R['pct_clientes_fid'])} de los clientes) generan el "
-        f"{pct(R['pct_ingresos_fid'])} de los ingresos. La frecuencia concentra el valor."], c_size=14)
+    s.shapes.add_picture(str(g / "perfil_clientes.png"), Inches(0.6), Inches(2.95), width=Inches(12.13))
+    tarjeta(s, 0.6, 5.8, 12.13, 1.1, "Lectura de negocio", [
+        "Lo que distingue a los clientes es cómo compran (frecuencia y canal), no quiénes son. "
+        f"Los fidelizados generan el {pct(R['pct_ingresos_fid'])} de los ingresos."], c_size=13)
     pie(s, "histórico de ventas Retail. Perfil por cliente (n = 20.000); compras e ingresos por compra (n = 55.793).", siguiente())
 
     # ---- 6. Ej.1 Importe por compra ---------------------------------------
@@ -901,7 +981,7 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     # ---- 12. Ej.2 Retorno: punto de equilibrio y diseño -------------------
     s = nueva_diapositiva(prs)
     cabecera(s, "Ejercicio 2 · ¿Repetirlas? Punto de equilibrio",
-             "Una campaña solo compensa si su coste queda por debajo del margen que genera")
+             "Una campaña compensa si cuesta menos que el margen que genera")
     filas = [["Campaña", "Ingreso extra"] + [f"Coste máximo con margen {int(m * 100)} %" for m in R["margenes"]]]
     for c in camp:
         filas.append([c["nombre"], eur(c["ingreso_extra"])] +
@@ -920,7 +1000,31 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
         "Repetir solo si el efecto es significativo y el retorno es positivo."], c_size=13)
     pie(s, "histórico de ventas Retail. Ingreso extra de la tabla de contraste; margen supuesto.", siguiente())
 
-    # ---- 13. Ej.3 Factores: pruebas ---------------------------------------
+    # ---- Ej.3 Diagramas de caja por perfil --------------------------------
+    s = nueva_diapositiva(prs)
+    cabecera(s, "Ejercicio 3 · Diagramas de caja por perfil",
+             "La cita online y el nivel alto suben el gasto; género y edad, no")
+    s.shapes.add_picture(str(g / "cajas_perfiles.png"), Inches(0.6), Inches(1.5), width=Inches(12.13))
+    texto(s, 0.6, 6.1, 12.13, 0.6,
+          "Cada caja contiene el 50 % central de las compras; la línea es la mediana y el rombo, la media. "
+          "Los puntos son importes atípicos.", size=12, color=NAVY, bold=True)
+    pie(s, f"histórico de ventas Retail (n = {es(R['n_compras'])} compras). Importe por compra.", siguiente())
+
+    # ---- Ej.3 Medidas descriptivas y probabilidad condicionada ------------
+    s = nueva_diapositiva(prs)
+    cabecera(s, "Ejercicio 3 · Medidas y probabilidades por perfil",
+             "Con cita online, superar los 600 € es casi tres veces más probable")
+    filas = [["Perfil", "Grupo", "Compras", "Media", "Mediana", "Mitad central (Q1–Q3)", "P(compra > 600 €)"]]
+    for f in R["perfiles"]:
+        filas.append([f["variable"], f["grupo"], es(f["n"]), eur(f["media"], 2), eur(f["mediana"], 2),
+                      f"{es(f['q1'])} – {eur(f['q3'])}", pct(f["p600"])])
+    tabla(s, 0.6, 1.45, 12.13, filas, [2.3, 1.9, 1.2, 1.4, 1.4, 2.13, 1.8], tam=11, alto_fila=0.37)
+    texto(s, 0.6, 6.45, 12.13, 0.4,
+          "P(compra > 600 € | grupo) = compras de más de 600 € del grupo / total de compras del grupo.",
+          size=12, color=GRAY)
+    pie(s, "histórico de ventas Retail. Edad según la registrada en cada compra.", siguiente())
+
+    # ---- Ej.3 Factores: pruebas -------------------------------------------
     s = nueva_diapositiva(prs)
     cabecera(s, "Ejercicio 3 · Factores asociados al gasto",
              "Cita online, nivel socioeconómico y fidelización separan el gasto; el resto, no")
@@ -979,7 +1083,7 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
         "Puede haber sesgo de selección: se inscribe quien ya compraba más.",
         "El efecto causal del programa debe medirse con un grupo de control."], color=RED, c_size=12)
     pie(s, f"histórico de ventas Retail. Fidelizados: {es(int((R['clientes']['fid'] == 'Sí').sum()))} clientes; "
-           f"no fidelizados: {es(int((R['clientes']['fid'] == 'No').sum()))}. Análisis por compra y por cliente.", siguiente())
+           f"no fidelizados: {es(int((R['clientes']['fid'] == 'No').sum()))}. En las cajas, línea = mediana y rombo = media.", siguiente())
 
     # ---- 16. Ej.3 Regresión -----------------------------------------------
     s = nueva_diapositiva(prs)
@@ -1038,7 +1142,7 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
 
     # ---- 18. Ej.4 Por categoría (valor añadido) ---------------------------
     s = nueva_diapositiva(prs)
-    cabecera(s, "Ejercicio 4 · Patrones por categoría (añadido)",
+    cabecera(s, "Ejercicio 4 · Patrones por categoría",
              "No todas las categorías siguen el mismo patrón: teléfonos concentra el pico")
     s.shapes.add_picture(str(g / "mapa_calor.png"), Inches(0.6), Inches(1.6), width=Inches(12.13))
     idx = R["indice_cat_mes"]
@@ -1202,7 +1306,9 @@ def main():
     grafico_campanas(R, CARPETA_GRAFICOS / "campanas.png")
     grafico_efecto_tienda(R, CARPETA_GRAFICOS / "efecto_tienda.png")
     grafico_cita_categoria(R, CARPETA_GRAFICOS / "cita_categoria.png")
-    grafico_fidelizacion(R, CARPETA_GRAFICOS / "fidelizacion.png")
+    grafico_fidelizacion(df, R, CARPETA_GRAFICOS / "fidelizacion.png")
+    grafico_cajas_perfiles(df, CARPETA_GRAFICOS / "cajas_perfiles.png")
+    grafico_perfil_clientes(R, CARPETA_GRAFICOS / "perfil_clientes.png")
     grafico_indice_mes(R, CARPETA_GRAFICOS / "indice_mes.png")
     grafico_mapa_calor(R, CARPETA_GRAFICOS / "mapa_calor.png")
 
