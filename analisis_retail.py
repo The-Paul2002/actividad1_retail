@@ -337,6 +337,27 @@ def calcular(df):
     mes_medio_cat = base.groupby(["Categoría", "Mes"])["n"].mean().unstack("Mes")
     R["indice_cat_mes"] = mes_medio_cat.div(medio_cat, axis=0) * 100
 
+    # --- 2.9b Datos del avance del equipo --------------------------------------
+    # Subida de cada categoría en cada campaña frente a su media sin campaña.
+    en_campana = tab[tab["Campaña"]].set_index("Categoría")["n"]
+    subida_cat = (en_campana / medio_cat.reindex(en_campana.index) - 1) * 100
+    R["subida_cat_min"], R["subida_cat_max"] = subida_cat.min(), subida_cat.max()
+    # Lo mismo por tienda y campaña (sin promediar las tres campañas).
+    con = tm["camp"].astype(bool)
+    base_tienda = tm[~con].groupby("ID_Tienda")["compras"].mean()
+    efecto = (tm[con]["compras"].values / base_tienda.loc[tm[con]["ID_Tienda"]].values - 1) * 100
+    R["tienda_campana_min"], R["tienda_campana_max"] = efecto.min(), efecto.max()
+    # Regresión de compras por día: compras del mes / días de calendario, con campaña, mes y año.
+    dias = [pd.Period(f"{a}-{m:02d}").days_in_month for a, m in zip(mon["Año"], mon["Mes"])]
+    por_dia = mon.assign(por_dia=mon["compras"] / dias, camp=mon["Campaña"].astype(int))
+    R["reg_por_dia"] = smf.ols("por_dia ~ camp + C(Mes) + C(Año)", data=por_dia).fit()
+    R["compras_dia_media"] = por_dia["por_dia"].mean()
+    # Tendencia: pendiente de las compras mensuales a lo largo de los 36 meses.
+    R["p_tendencia"] = stats.linregress(np.arange(len(mon)), mon["compras"]).pvalue
+    pagos = df["Método_Pago"].value_counts(normalize=True) * 100
+    R["pct_pago_tarjeta"] = pagos["Tarjeta de débito"] + pagos["Tarjeta de crédito"]
+    R["pct_pago_efectivo"], R["pct_pago_financiacion"] = pagos["Efectivo"], pagos["Financiación"]
+
     # --- 2.10 Valor añadido: escenario de cita online (ilustrativo, NO causal) ----
     # Idea: si sube 10 puntos la proporción de compras con cita en Teléfonos e internet,
     # ¿cuánto ingreso adicional aparece? Usa la diferencia de ticket observada con/sin cita.
@@ -488,7 +509,25 @@ def grafico_cita_categoria(R, ruta):
     ax.set_xticks(x)
     ax.set_xticklabels(["Teléfonos", "Paquetes\nInternet", "Contenidos\nMultimedia", "Accesorios"])
     ax.set_ylabel("Ticket medio por compra (€)")
+    ax.set_title("Ticket medio según cita online", fontsize=13, color=NAVY, fontweight="bold")
     ax.legend(frameon=False, loc="upper right")
+    estilo_ejes(ax)
+    fig.tight_layout()
+    fig.savefig(ruta)
+    plt.close(fig)
+
+
+def grafico_telefonos_nivel(R, ruta):
+    """Ticket medio de Teléfonos según el nivel socioeconómico del cliente."""
+    tk = R["ticket_cat_nse"].loc["Teléfonos", ["Bajo", "Medio", "Alto"]]
+    fig, ax = plt.subplots(figsize=(7.6, 4.5), dpi=200)
+    ax.bar(tk.index, tk.values, color=BLUE, width=0.6)
+    for i, v in enumerate(tk.values):
+        ax.text(i, v + 12, eur(v, 2), ha="center", fontsize=11, color=INK, fontweight="bold")
+    ax.set_title("Ticket medio de Teléfonos por nivel socioeconómico", fontsize=13, color=NAVY,
+                 fontweight="bold")
+    ax.set_ylabel("Ticket medio por compra (€)")
+    ax.set_ylim(0, tk.max() * 1.15)
     estilo_ejes(ax)
     fig.tight_layout()
     fig.savefig(ruta)
@@ -871,8 +910,10 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
                 "ticket medio de Teléfonos (150–1.500 €): motor de ingresos", n_size=24)
     tarjeta_kpi(s, 8.55, 3.25, 4.18, 1.5, f"{eur(acc['ticket'], 2)}",
                 "ticket medio de Accesorios: mucho volumen, poco valor; puerta de la venta cruzada", n_size=24)
-    tarjeta_kpi(s, 8.55, 4.9, 4.18, 1.5, pct(R["pct_pago_domiciliacion"]),
-                "de las compras se pagan por domiciliación (cuotas anuales de internet y contenidos)", n_size=24)
+    tarjeta_kpi(s, 8.55, 4.9, 4.18, 1.8, pct(R["pct_pago_domiciliacion"]),
+                "de las compras se pagan por domiciliación (cuotas anuales). El resto: tarjeta "
+                f"{pct(R['pct_pago_tarjeta'])}, efectivo {pct(R['pct_pago_efectivo'])} y financiación "
+                f"{pct(R['pct_pago_financiacion'])}.", n_size=24)
     pie(s, f"histórico de ventas Retail (n = {es(R['n_compras'])} compras; ventas totales {es(R['ventas'], 2)} €).", siguiente())
 
     # ---- 8. Ej.1 Por compra frente a por cliente ---------------------------
@@ -933,18 +974,23 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     filas.append(["Media de 33 meses sin campaña", es(R["sc_compras_media"], 1), "—", "—",
                   eur(R["sc_ingresos_media"]), eur(R["ticket_no_campana"], 2)])
     tabla(s, 0.6, 1.6, 12.13, filas, [3.1, 1.4, 2.3, 2.5, 1.8, 1.03], tam=13, alto_fila=0.46)
-    tarjeta(s, 0.6, 4.2, 5.9, 2.5, "Evidencia a favor", [
-        f"Compras +{pct(R['incr_compras'])} (t = {es(R['t_compras'], 2)}, p < 0,001).",
-        f"Ingresos +{pct(R['incr_ingresos'])} (p = {es(R['p_ingresos'], 3)}).",
+    extra_dia = R["reg_por_dia"].params["camp"]
+    tarjeta(s, 0.6, 4.1, 5.9, 2.75, "Evidencia a favor", [
+        f"Compras +{pct(R['incr_compras'])} (t = {es(R['t_compras'], 2)}, p < 0,001); ingresos "
+        f"+{pct(R['incr_ingresos'])} (p = {es(R['p_ingresos'], 3)}).",
+        f"Compras por día, descontando mes y año: +{es(extra_dia, 2)} "
+        f"(≈ {pct(extra_dia / R['compras_dia_media'] * 100, 0)}), p < 0,001; R² = {es(R['reg_por_dia'].rsquared, 2)}.",
+        f"Suben las cuatro categorías (+{es(R['subida_cat_min'])} % a +{pct(R['subida_cat_max'], 0)} según campaña) "
+        "y el número de clientes distintos.",
         f"Ticket: {eur(R['ticket_campana'], 2)} con campaña frente a {eur(R['ticket_no_campana'], 2)} sin ella (p = {es(R['p_ticket_campana'], 2)}): no cambia."],
-        c_size=13)
-    tarjeta(s, 6.83, 4.2, 5.9, 2.5, "Cautelas", [
+        c_size=12)
+    tarjeta(s, 6.83, 4.1, 5.9, 2.75, "Cautelas", [
         "Solo 3 meses de campaña y sin tiendas de control: es asociación, no prueba causal.",
         "Noviembre alcanza volúmenes parecidos sin campaña: el calendario también explica parte del pico.",
         "No se conoce el coste de las campañas: no se puede calcular el retorno real."],
         color=RED, c_size=13)
-    pie(s, f"histórico de ventas Retail. z = desviaciones típicas sobre la media de los meses sin campaña "
-           f"(desviación típica: {es(R['sc_compras_sd'], 1)} compras).", siguiente())
+    pie(s, f"histórico de ventas Retail. z = desviaciones típicas sobre la media sin campaña "
+           f"({es(R['sc_compras_sd'], 1)} compras). Compras por día = compras del mes / días del calendario.", siguiente())
 
     # ---- 11. Ej.2 Valor añadido: efecto por tienda ------------------------
     s = nueva_diapositiva(prs)
@@ -956,7 +1002,9 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     tarjeta(s, 8.55, 1.6, 4.18, 2.3, "Qué significa", [
         f"Las tiendas con mayor respuesta ({tot.index[-1]}, {tot.index[-2]} y {tot.index[-3]}) "
         f"superan el +{pct(tot.iloc[-3])}.",
-        f"{tot.index[0]} apenas responde (+{pct(tot.iloc[0])})."], c_size=13)
+        f"{tot.index[0]} apenas responde (+{pct(tot.iloc[0])}).",
+        f"Campaña por campaña, el rango va de {es(R['tienda_campana_min'], 1).replace('-', '−')} % "
+        f"a +{pct(R['tienda_campana_max'])}."], c_size=12)
     tarjeta(s, 8.55, 4.1, 4.18, 2.6, "Cómo usarlo", [
         "Elegir tiendas piloto y de control con perfiles parecidos, en lugar de tomarlas al azar sin criterio.",
         "Estudiar qué hace distinta a Tienda_10 (surtido, tráfico o personal)."], c_size=13)
@@ -1042,16 +1090,17 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     s = nueva_diapositiva(prs)
     cabecera(s, "Ejercicio 3 · Cita online y nivel socioeconómico",
              "La cita online eleva el ticket donde hay asesoría: teléfonos e internet")
-    s.shapes.add_picture(str(g / "cita_categoria.png"), Inches(0.6), Inches(1.6), width=Inches(7.6))
-    tarjeta(s, 8.55, 1.6, 4.18, 2.45, "Probabilidad condicionada", [
+    s.shapes.add_picture(str(g / "cita_categoria.png"), Inches(0.6), Inches(1.45), width=Inches(5.95))
+    s.shapes.add_picture(str(g / "telefonos_nivel.png"), Inches(6.78), Inches(1.45), width=Inches(5.95))
+    tarjeta(s, 0.6, 5.1, 5.95, 1.75, "Probabilidad condicionada", [
         f"Con cita, P(compra > 600 €) pasa de {pct(R['p600_cita']['No'])} a {pct(R['p600_cita']['Sí'])} (×{es(R['p600_cita']['Sí'] / R['p600_cita']['No'], 1)}).",
         f"Tipos de cliente: P(> 600 € | nivel alto) = {pct(R['p600_nse']['Alto'])}; bajo = {pct(R['p600_nse']['Bajo'])}."],
-        c_size=13)
-    tarjeta(s, 8.55, 4.25, 4.18, 2.45, "Lectura de negocio", [
+        c_size=12)
+    tarjeta(s, 6.78, 5.1, 5.95, 1.75, "Lectura de negocio", [
         "Todos los niveles compran el mismo mix de categorías.",
         "El nivel alto elige modelos más caros dentro de cada una.",
-        "En accesorios y contenidos la cita no cambia el importe."], c_size=13)
-    pie(s, "histórico de ventas Retail (n = 55.793 compras). Ticket medio por categoría.", siguiente())
+        "En accesorios y contenidos la cita no cambia el importe."], c_size=12)
+    pie(s, "histórico de ventas Retail (n = 55.793 compras). Ticket medio por compra.", siguiente())
 
     # ---- 15. Ej.3 Fidelización --------------------------------------------
     s = nueva_diapositiva(prs)
@@ -1117,7 +1166,8 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
                 f"el mes del año sí cambia las ventas (ANOVA sobre compras por día, p < 0,001)", n_size=24)
     cpa = R["compras_por_anio"]
     tarjeta_kpi(s, 8.55, 3.15, 4.18, 1.4, f"{es(cpa.iloc[0])} · {es(cpa.iloc[1])} · {es(cpa.iloc[2])}",
-                "compras en 2021, 2022 y 2023: variación de ±1 %, sin tendencia", n_size=20)
+                f"compras en 2021, 2022 y 2023: variación de ±1 %, sin tendencia (p = {es(R['p_tendencia'], 3)})",
+                n_size=20)
     tarjeta_kpi(s, 8.55, 4.7, 4.18, 1.4, pct(R["pct_ingresos_q4"]),
                 "de los ingresos cae en el cuarto trimestre", n_size=24)
     texto(s, 0.6, 6.25, 7.6, 0.6, "Índice = compras medias del mes / media mensual × 100, sin los 3 meses de campaña.",
@@ -1165,7 +1215,10 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
          f"{eur(R['ticket_cat_nse'].loc['Teléfonos', 'Bajo'], 2)} (bajo)",
          "Ticket y mix por nivel; uso de financiación", "Antes y después, por nivel"],
     ]
-    tabla(s, 0.6, 1.6, 12.13, filas, [3.6, 3.4, 2.9, 2.23], tam=11, alto_fila=0.7)
+    tabla(s, 0.6, 1.5, 12.13, filas, [3.6, 3.4, 2.9, 2.23], tam=11, alto_fila=0.62)
+    texto(s, 0.6, 5.35, 12.13, 0.4,
+          "Prioridad: las propuestas 1 a 3 actúan sobre tráfico, canal y frecuencia, las palancas con mayor efecto en los datos.",
+          size=13, bold=True, color=NAVY)
     tarjeta(s, 0.6, 5.8, 12.13, 1.05, "Valor añadido: escenario de cita online (ilustrativo, no causal)", [
         f"Si sube 10 puntos la proporción de compras con cita en teléfonos e internet, el ingreso adicional sería de "
         f"≈ {es(R['escenario_cita_anual'] / 1000, 0)} mil € al año. Medirlo con tiendas piloto antes de escalar."],
@@ -1295,6 +1348,7 @@ def main():
     grafico_campanas(R, CARPETA_GRAFICOS / "campanas.png")
     grafico_efecto_tienda(R, CARPETA_GRAFICOS / "efecto_tienda.png")
     grafico_cita_categoria(R, CARPETA_GRAFICOS / "cita_categoria.png")
+    grafico_telefonos_nivel(R, CARPETA_GRAFICOS / "telefonos_nivel.png")
     grafico_fidelizacion(df, R, CARPETA_GRAFICOS / "fidelizacion.png")
     grafico_cajas_perfiles(df, CARPETA_GRAFICOS / "cajas_perfiles.png")
     grafico_perfil_clientes(R, CARPETA_GRAFICOS / "perfil_clientes.png")
