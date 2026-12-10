@@ -27,7 +27,7 @@ Maestría en Inteligencia Artificial · Estadística Descriptiva e Inferencial p
 | 2 | Jaime Eduardo Bravo Calderón |
 | 3 | Jorge Luis Blanco Lambruschini |
 | 4 | Gerson Herrera Gallo |
-| 5 | Paul Andres Melo Ramos · [@The-Paul2002](https://github.com/The-Paul2002) |
+| 5 | Paul Andres Melo Ramos |
 
 **Docente:** Plácido Manuel Arenas Fernández
 
