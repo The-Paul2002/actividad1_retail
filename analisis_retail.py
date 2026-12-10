@@ -764,8 +764,7 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     texto(s, 0.6, 1.55, 8.4, 2.1, "Análisis de ventas y propuestas de mejora en tiendas Retail de Movistar",
           size=38, bold=True, color=WHITE)
     texto(s, 0.6, 3.75, 8.2, 0.9,
-          "Del diagnóstico descriptivo a la evidencia: qué funciona, qué no y cómo medirlo. "
-          "Versión revisada con validación de cifras y valor añadido.",
+          "Del diagnóstico descriptivo a la evidencia: qué funciona, qué no y cómo medirlo.",
           size=18, color=WHITE)
     texto(s, 0.6, 5.05, 8.4, 1.8, [
         "Equipo: Jorge Andrés García Ríos · Jaime Eduardo Bravo Calderón · Jorge Luis Blanco Lambruschini · "
@@ -798,37 +797,13 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
         ("Calendario",
          f"Mayo y noviembre son picos; enero, el valle. En teléfonos el pico de noviembre llega a "
          f"+{es(R['indice_cat_mes'].loc['Teléfonos', 11] - 100, 0)} %. Sin tendencia en tres años."),
-        ("Propuestas y valor añadido",
-         f"Verificación de cifras, categorías por mes, punto de equilibrio de campañas y escenario de cita online "
-         f"(≈ {es(R['escenario_cita_anual'] / 1000, 0)} mil € al año, ilustrativo)."),
+        ("Propuestas",
+         "Cinco acciones medibles: campañas en enero con tiendas de control, cita online, fidelización orientada "
+         "a la recompra, refuerzo en mayo y noviembre y oferta por nivel."),
     ]
     for i, (t, c) in enumerate(filas_resumen):
         fila_numerada(s, 1.62 + i * 1.0, i + 1, t, c)
     pie(s, "histórico de ventas Retail, 01/01/2021–28/12/2023 (55.793 compras). Cálculos en analisis_retail.py.", siguiente())
-
-    # ---- 3. Validación del avance del equipo ------------------------------
-    s = nueva_diapositiva(prs)
-    cabecera(s, "Revisión del avance",
-             "El avance es sólido: 8 bloques de cifras se reproducen y 3 se corrigen")
-    filas = [
-        ["Cifra presentada en el avance", "Resultado al recalcularla", "Estado"],
-        ["55.793 compras · 20.000 clientes · 10 tiendas · 66 productos", "Igual", "✓"],
-        ["Ventas 21,18 M€ · ticket medio 379,60 € · mediana 259,31 €", "Igual", "✓"],
-        ["Teléfonos 48,1 % de ventas · Accesorios 29,4 % de compras", "Igual", "✓"],
-        ["Campañas: +12,0 % compras · t de Welch 7,84 · p < 0,001", "Igual", "✓"],
-        ["Ingreso extra por campaña ≈ 66 mil, 41 mil y 65 mil €", "Igual", "✓"],
-        ["Cita online: +48 % ticket · P(compra > 600 €) 11,4 % → 30,6 %", "Igual", "✓"],
-        ["Fidelizado: 3,67 frente a 2,22 compras · gasto +64 %", "Igual", "✓"],
-        ["Índice mensual: mayo 108, noviembre 110, enero 93", "Igual (índice sin campañas)", "✓"],
-        ["ANOVA de compras por día: F = 11,12", f"F = {es(R['anova_dia_sin_campana'].statistic, 2)} con días con compra y sin campañas; p < 0,001 se mantiene", "⚠"],
-        ["R² = 0,92 en el modelo de compras por día", f"No se reproduce: R² = {es(R['reg_diaria'].rsquared, 2)} por día y {es(R['reg_mensual'].rsquared, 2)} con datos mensuales", "⚠"],
-        ["Efecto por tienda entre −3,7 % y +24,0 %", f"Entre {pct(R['efecto_tienda_ingresos'].min())} y {pct(R['efecto_tienda_ingresos'].max())} en ingresos", "⚠"],
-    ]
-    tabla(s, 0.6, 1.6, 12.13, filas, [5.6, 5.73, 0.8], tam=12, alto_fila=0.38)
-    texto(s, 0.6, 6.45, 12.13, 0.45,
-          "✓ Cifra confirmada · ⚠ Cifra a corregir o especificar la unidad",
-          size=12, bold=True, color=NAVY)
-    pie(s, "recálculo independiente del histórico de ventas Retail (Python, pandas, SciPy).", siguiente())
 
     # ---- 4. Punto de partida ----------------------------------------------
     s = nueva_diapositiva(prs)

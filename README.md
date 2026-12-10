@@ -120,7 +120,7 @@ Verás algo así en la consola:
     escenario cita online: 176.508 € al año (ilustrativo)
 2/3 Generando gráficos...
 3/3 Construyendo la presentación...
-Listo: 24 diapositivas en ...\salidas\Actividad1_Estadistica_Retail_Movistar_v2.pptx
+Listo: 23 diapositivas en ...\salidas\Actividad1_Estadistica_Retail_Movistar_v2.pptx
 ```
 
 **Paso 5. Revisar los resultados**
@@ -147,10 +147,10 @@ El archivo `analisis_retail.py` tiene cinco bloques. Cada uno empieza con un com
 | 1. Carga | `cargar_datos()` | Lee el CSV, convierte la fecha y marca los 3 meses con campaña. |
 | 2. Cálculo | `calcular()` | Todos los indicadores: descriptivos, pruebas, regresiones, índices y escenarios. |
 | 3. Gráficos | `grafico_*()` | Once PNG con la paleta del equipo. |
-| 4. Presentación | `construir_presentacion()` | 24 diapositivas con los textos y cifras calculados. |
+| 4. Presentación | `construir_presentacion()` | 23 diapositivas con los textos y cifras calculados. |
 | 5. Principal | `main()` | Ejecuta los pasos en orden. |
 
-**Idea clave:** el script no tiene cifras escritas a mano para el análisis. Todo se calcula desde el CSV. Las pocas cifras fijas que aparecen son las que el equipo presentó en su versión y que se han comprobado (sección 7).
+**Idea clave:** el script no tiene cifras escritas a mano para el análisis. Todo se calcula desde el CSV. La revisión de las cifras del avance del equipo está en la sección 7; no forma parte de la presentación.
 
 ---
 
