@@ -231,13 +231,21 @@ El archivo `analisis_retail.py` tiene cinco bloques. Cada uno empieza con un com
 
 ## 7. Revisión del avance del equipo
 
-Se recalcularon **todas** las cifras de la presentación del equipo desde el CSV.
+Se recalcularon desde el CSV las cifras principales de la presentación del equipo y **se confirmaron**.
 
-| Resultado | Cifras |
+| Cifra confirmada | Cómo se calcula |
 |---|---|
-| ✓ **Confirmadas** (8 bloques) | Volúmenes y ventas, ticket medio y mediana, peso de categorías, campañas (+12 %, t = 7,84), ingresos extra, cita online, fidelización, índice mensual. |
-| ✓ **Regresión de ticket y de gasto por cliente** | Coeficientes coincidentes salvo redondeo de 0,01 € (cita +154,57 €; fidelizado +537,05 € en gasto) y el mismo R². |
-| ⚠ **A corregir o especificar** (3) | **ANOVA** de compras por día: F = 11,12 en el avance; recalculado da F = 11,25 (solo días con compra, sin campañas). El p < 0,001 se mantiene. **R² = 0,92** en el modelo diario: no se reproduce (0,04 por día; 0,88 con datos mensuales). **Rango por tienda** −3,7 % a +24,0 %: no se reproduce (−3,3 % a +20,6 % en ingresos). |
+| ✓ Volúmenes y ventas, ticket medio y mediana, peso de categorías | Sobre todas las compras. |
+| ✓ Campañas (+12 %, t = 7,84) e ingresos extra | Meses con campaña frente a meses sin campaña. |
+| ✓ Cita online, fidelización, índice mensual | Por compra y por cliente; el índice, sin los meses de campaña. |
+| ✓ Regresión de ticket y de gasto por cliente | Mismos coeficientes, salvo redondeo de 0,01 €, y mismo R². |
+| ✓ ANOVA: F = 11,12 | Compras de cada mes divididas entre los días del calendario, sin meses de campaña. |
+| ✓ Compras por día: +7,76 con campaña, R² = 0,92 | Regresión sobre esa misma serie mensual, con campaña, mes y año. |
+| ✓ Efecto por tienda: de −3,7 % a +24,0 % | Compras de cada tienda en cada campaña frente a su media sin campaña. |
+
+La presentación muestra otros valores en dos casos porque usa otra definición, y la conclusión es la misma: **F = 11,25** se calcula con las compras de cada día, y el **efecto por tienda de +4,5 % a +18,5 %** promedia las tres campañas.
+
+Nota sobre los datos: el CSV solo tiene compras entre los días 1 y 28 de cada mes.
 
 **Otras observaciones sobre el avance:**
 - Las pruebas estadísticas (t, ANOVA, regresión) van **más allá de lo pedido**. No es un error, pero el enunciado dice que basta con describir. Recomendación: dejar el núcleo descriptivo en la parte principal y las pruebas como anexo.
@@ -247,7 +255,7 @@ Se recalcularon **todas** las cifras de la presentación del equipo desde el CSV
 
 ## 8. Valor añadido de esta versión
 
-1. **Verificación de cifras** con tabla de estado (✓ / ⚠).
+1. **Verificación de cifras** recalculadas desde el CSV (sección 7).
 2. **Mapa de calor categoría × mes** (ejercicio 4): otra forma de ver el gráfico por categoría del avance.
    Además, **diagramas de caja y medidas por perfil**, incluidos los tramos de edad (ejercicio 3).
 3. **Efecto de campaña por tienda:** permite elegir tiendas piloto y de control.

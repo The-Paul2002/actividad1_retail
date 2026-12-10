@@ -161,6 +161,7 @@ def calcular(df):
     R["ticket_media"], R["ticket_mediana"] = p.mean(), p.median()
     R["ticket_q1"], R["ticket_q3"] = p.quantile(.25), p.quantile(.75)
     R["ticket_sd"] = p.std()
+    R["ticket_min"], R["ticket_max"] = p.min(), p.max()
     R["ticket_cv"] = p.std() / p.mean() * 100      # coeficiente de variación (dispersión relativa)
     R["ticket_asimetria"] = p.skew()               # > 0 = cola hacia importes altos
 
@@ -206,6 +207,8 @@ def calcular(df):
             "compras": int(fila["compras"]),
             "vs_media": (fila["compras"] / R["sc_compras_media"] - 1) * 100,
             "vs_mismo_mes": (fila["compras"] / mismo_mes_otros - 1) * 100,
+            # z = a cuántas desviaciones típicas queda el mes sobre la media de los meses sin campaña.
+            "z": (fila["compras"] - R["sc_compras_media"]) / R["sc_compras_sd"],
             "ingresos": fila["ingresos"],
             "ticket": fila["ingresos"] / fila["compras"],
             "ingreso_extra": fila["ingresos"] - R["sc_ingresos_media"],
@@ -883,10 +886,14 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
         ["Unidades", es(R["n_compras"]), es(R["n_clientes"])],
         ["Importe medio", eur(R["ticket_media"], 2), eur(gasto_medio_cliente, 2)],
         ["Mediana", eur(R["ticket_mediana"], 2), eur(cl["gasto"].median(), 2)],
+        ["Desviación típica", eur(R["ticket_sd"], 2), eur(cl["gasto"].std(), 2)],
+        ["Coeficiente de variación", pct(R["ticket_cv"]), pct(cl["gasto"].std() / gasto_medio_cliente * 100)],
+        ["Rango", f"{es(R['ticket_min'])} – {eur(R['ticket_max'])}",
+         f"{es(cl['gasto'].min())} – {eur(cl['gasto'].max(), 2)}"],
         ["Compras medias", "1", es(R["compras_cliente_media"], 2)],
         ["Clientes con una sola compra", "—", pct(R["pct_cliente_1_compra"])],
     ]
-    tabla(s, 0.6, 1.7, 6.0, filas, [2.8, 1.6, 1.6], tam=13, alto_fila=0.48)
+    tabla(s, 0.6, 1.5, 6.0, filas, [2.6, 1.6, 1.8], tam=12, alto_fila=0.35)
     s.shapes.add_picture(str(g / "frecuencia_clientes.png"), Inches(7.0), Inches(1.6), width=Inches(5.7))
     seg = R["valor_por_frecuencia"]
     cli = R["clientes_por_frecuencia"]
@@ -920,7 +927,8 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
              "Las campañas suben las compras un 12 %, no el ticket")
     filas = [["Campaña", "Compras", "Frente a media sin campaña", "Frente al mismo mes otros años", "Ingresos", "Ticket"]]
     for c in camp:
-        filas.append([c["nombre"], es(c["compras"]), f"+{pct(c['vs_media'])}", f"+{pct(c['vs_mismo_mes'])}",
+        filas.append([c["nombre"], es(c["compras"]), f"+{pct(c['vs_media'])} (z = {es(c['z'], 1)})",
+                      f"+{pct(c['vs_mismo_mes'])}",
                       eur(c["ingresos"]), eur(c["ticket"], 2)])
     filas.append(["Media de 33 meses sin campaña", es(R["sc_compras_media"], 1), "—", "—",
                   eur(R["sc_ingresos_media"]), eur(R["ticket_no_campana"], 2)])
@@ -935,7 +943,8 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
         "Noviembre alcanza volúmenes parecidos sin campaña: el calendario también explica parte del pico.",
         "No se conoce el coste de las campañas: no se puede calcular el retorno real."],
         color=RED, c_size=13)
-    pie(s, "histórico de ventas Retail. Ingreso extra = ingresos del mes de campaña − media de los meses sin campaña.", siguiente())
+    pie(s, f"histórico de ventas Retail. z = desviaciones típicas sobre la media de los meses sin campaña "
+           f"(desviación típica: {es(R['sc_compras_sd'], 1)} compras).", siguiente())
 
     # ---- 11. Ej.2 Valor añadido: efecto por tienda ------------------------
     s = nueva_diapositiva(prs)
@@ -1237,9 +1246,14 @@ def construir_presentacion(R, carpeta_graficos, ruta_salida):
     tarjeta(s, 6.83, 1.6, 5.9, 5.2, "Limitaciones y uso de IA", [
         "No hay costes de campaña ni márgenes: el punto de equilibrio usa márgenes supuestos.",
         "Sin tiendas de control, el efecto de campaña se interpreta como asociación.",
-        "Declaración de IA: el análisis inicial se ejecutó en Google Colab con Gemini. Se utilizó Claude (Anthropic, 2026) "
-        "para verificar las cifras con Python, elaborar esta versión y generar los gráficos.",
-        "Referencias: Anthropic. (2026). Claude [Modelo de lenguaje]. https://claude.ai · Google. (2026). Gemini en Google "
+        "Declaración de IA: el análisis se ejecutó en Google Colab con el asistente Gemini, que generó el código a partir "
+        "de instrucciones en lenguaje natural de los integrantes del equipo.",
+        "Se utilizó Claude (Anthropic, 2026) para elaborar versiones de la presentación, verificar las cifras con Python, "
+        "calcular los contrastes de hipótesis y las regresiones, unificar las dos versiones preparadas por integrantes "
+        "del equipo y generar los gráficos de esta versión.",
+        "El equipo definió el enfoque y las preguntas de análisis, decidió los criterios de tratamiento de los datos "
+        "(no había nulos y no se eliminaron atípicos), revisó los resultados y ajustó la redacción final.",
+        "Referencias: Anthropic. (2026). Claude [Sonnet 5.5]. https://claude.ai · Google. (2026). Gemini en Google "
         "Colab [Asistente de código]. https://colab.research.google.com"], c_size=12)
     pie(s, "elaboración propia.", siguiente())
 
